@@ -1,44 +1,56 @@
 # AI Infrastructure Automation & MLOps Platform
 
-An end-to-end AI/ML infrastructure automation project demonstrating machine learning model development, API deployment, containerization, automated testing, CI/CD, and Infrastructure as Code using Python, FastAPI, Docker, GitHub Actions, Terraform, and AWS.
+An AI/ML infrastructure automation project demonstrating machine learning model development, API deployment, containerization, automated testing, CI/CD, application logging, prediction monitoring, and Infrastructure as Code using Python, FastAPI, Docker, GitHub Actions, Terraform, and AWS (planned).
 
 ## Project Overview
 
 This project demonstrates how a machine learning model can be trained, deployed through a REST API, packaged into a Docker container, and validated through an automated CI pipeline.
 
-The project uses the Iris dataset and a Random Forest classifier to demonstrate the complete model development and serving workflow.
+It also implements application logging and basic prediction metrics to track model prediction activity.
+
+The project uses the Iris dataset and a Random Forest classifier to demonstrate the model development, deployment, and monitoring workflow.
 
 ## Architecture
 
 ```text
-              Developer
-                  |
-                  v
-              GitHub
-                  |
-                  v
-          GitHub Actions CI
-                  |
-          +-------+-------+
-          |               |
-          v               v
-     Python Tests    Docker Build
-          |               |
-          +-------+-------+
-                  |
-                  v
-             FastAPI App
-                  |
-                  v
-          Random Forest Model
-                  |
-                  v
-          Prediction Response
+                 Developer
+                     |
+                     v
+                  GitHub
+                     |
+                     v
+             GitHub Actions CI
+                     |
+             +-------+-------+
+             |               |
+             v               v
+        Python Tests     Docker Build
+             |               |
+             +-------+-------+
+                     |
+                     v
+                 FastAPI App
+                     |
+             +-------+-------+
+             |               |
+             v               v
+        Random Forest    Application
+           Model           Logging
+             |               |
+             v               v
+       Predictions      Docker Logs
+             |
+             v
+       Prediction Metrics
+             |
+             v
+         /metrics API
 
        Terraform Configuration
-                  |
-                  v
-       AWS Infrastructure (planned)
+                     |
+                     v
+          AWS Infrastructure
+               (Planned)
 ```
 
 ## Technologies Used
@@ -53,6 +65,8 @@ The project uses the Iris dataset and a Random Forest classifier to demonstrate 
 | CI/CD | GitHub Actions |
 | Infrastructure as Code | Terraform |
 | Cloud Platform | AWS (planned) |
+| Logging | Python Logging |
+| Monitoring | Custom Prediction Metrics |
 | Testing | Pytest, HTTPX |
 | Version Control | Git, GitHub |
 
@@ -62,7 +76,8 @@ The project uses the Iris dataset and a Random Forest classifier to demonstrate 
 ai-infrastructure-mlops-platform/
 │
 ├── app/
-│   └── main.py
+│   ├── main.py
+│   └── metrics.py
 │
 ├── model/
 │   ├── train.py
@@ -102,8 +117,9 @@ The trained model is saved using Joblib and loaded by the FastAPI application fo
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/` | Application status |
-| GET | `/health` | Health check |
+| GET | `/health` | Application health check |
 | POST | `/predict` | Predict Iris flower species |
+| GET | `/metrics` | Retrieve prediction metrics |
 
 ### Sample Prediction Request
 
@@ -116,7 +132,7 @@ The trained model is saved using Joblib and loaded by the FastAPI application fo
 }
 ```
 
-### Sample Response
+### Sample Prediction Response
 
 ```json
 {
@@ -125,126 +141,57 @@ The trained model is saved using Joblib and loaded by the FastAPI application fo
 }
 ```
 
+## Application Logging
+
+Python's built-in logging module is used to record prediction events.
+
+The application logs:
+- Successful prediction events.
+- Predicted species.
+- Prediction confidence.
+- Prediction errors.
+
+When running inside Docker, application logs can be viewed using:
+
+```bash
+docker logs ai-mlops-container
+```
+
+Example log:
+
+```text
+INFO - Prediction completed | Species: setosa | Confidence: 1.0000
+```
+
+## Prediction Monitoring
+
+A custom metrics module (`app/metrics.py`) tracks prediction activity.
+
+The `/metrics` endpoint provides:
+
+- Total number of predictions.
+- Number of predictions for each Iris species.
+- Average prediction confidence.
+
+### Sample Metrics Response
+
+```json
+{
+  "total_predictions": 1,
+  "predictions_by_species": {
+    "setosa": 1,
+    "versicolor": 0,
+    "virginica": 0
+  },
+  "average_confidence": 1.0
+}
+```
+
+**Implementation note:** Metrics are currently maintained in application memory. They reset when the application restarts and are not yet stored in a persistent monitoring system.
+
 ## Run Locally
 
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/RutuIslampure/ai-infrastructure-mlops-platform.git
-cd ai-infrastructure-mlops-platform
-```
-
-### 2. Create a virtual environment
-
-```bash
-python -m venv .venv
-```
-
-Activate it on Windows:
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-### 3. Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 4. Run the application
-
-```bash
-python -m uvicorn app.main:app --reload
-```
-
-Open the interactive API documentation:
-
-http://127.0.0.1:8000/docs
-
-## Run with Docker
-
-### Build the Docker image
-
-```bash
-docker build -t ai-mlops-platform:v2 .
-```
-
-### Start the container
-
-```bash
-docker run -d -p 8000:8000 --name ai-mlops-container ai-mlops-platform:v2
-```
-
-Access the API documentation:
-
-http://127.0.0.1:8000/docs
-
-### Stop the container
-
-```bash
-docker stop ai-mlops-container
-docker rm ai-mlops-container
-```
-
-## Automated Testing
-
-Run the test suite:
-
-```bash
-python -m pytest -v
-```
-
-The current test suite covers:
-
-- Application home endpoint
-- Health check endpoint
-- ML prediction endpoint
-- Invalid prediction input validation
-
-**Current result: 4 tests passed.**
-
-## CI/CD Pipeline
-
-GitHub Actions automatically runs the following checks when code is pushed to the `main` branch or a pull request targets it:
-
-1. Checks out the repository.
-2. Sets up Python.
-3. Installs project dependencies.
-4. Runs automated tests.
-5. Builds the Docker image.
-6. Validates Terraform formatting.
-7. Initializes Terraform without a backend.
-8. Validates Terraform configuration.
-
-Both CI jobs have passed in the latest workflow run.
-
-## Infrastructure as Code
-
-Terraform is used to define the planned AWS infrastructure.
-
-The current configuration includes an AWS S3 bucket resource for storing ML artifacts. Terraform formatting and validation have been tested locally and in GitHub Actions.
-
-**Note:** AWS infrastructure has not yet been deployed.
-
-## Future Enhancements
-
-- AWS ECR integration for Docker image storage.
-- AWS ECS Fargate for container deployment.
-- GitHub Actions deployment automation using secure OIDC authentication.
-- Amazon CloudWatch monitoring and logging.
-- Amazon S3 integration for model artifact storage.
-- Model versioning and automated retraining.
-- Enhanced application monitoring and observability.
-
-## Project Status
-
-**Current stage:** Local ML model deployment, Docker containerization, automated testing, CI/CD, and Terraform validation completed.
-
-AWS deployment and cloud monitoring are planned future enhancements.
-
-## Author
-
-**Rutu Islampure**
-
-GitHub: https://github.com/RutuIslampure
+git clone https://
