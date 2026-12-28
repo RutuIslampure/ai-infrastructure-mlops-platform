@@ -1,11 +1,19 @@
 
 import logging
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
 from pathlib import Path
+
 import joblib
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+from prometheus_client import generate_latest, CONTENT_TYPE_LATEST
 
 from app.metrics import record_prediction, get_metrics
+from app.prometheus_metrics import (
+    PREDICTION_COUNTER,
+    PREDICTION_CONFIDENCE,
+    AVERAGE_CONFIDENCE,
+)
 
 # Configure application logging
 logging.basicConfig(
@@ -70,8 +78,22 @@ def predict(input_data: IrisInput):
         predicted_species = class_names[int(prediction)]
         confidence = round(float(max(probabilities)), 4)
 
-        # Record prediction metrics
+        # Update existing custom metrics
         record_prediction(predicted_species, confidence)
+
+        # Update Prometheus metrics
+        PREDICTION_COUNTER.labels(
+            predicted_species=predicted_species
+        ).inc()
+
+        PREDICTION_CONFIDENCE.labels(
+            predicted_species=predicted_species
+        ).set(confidence)
+
+        current_metrics = get_metrics()
+        AVERAGE_CONFIDENCE.set(
+            current_metrics["average_confidence"]
+        )
 
         # Log prediction details
         logger.info(
@@ -97,3 +119,11 @@ def predict(input_data: IrisInput):
 @app.get("/metrics")
 def prediction_metrics():
     return get_metrics()
+
+
+@app.get("/prometheus-metrics")
+def prometheus_metrics():
+    return Response(
+        content=generate_latest(),
+        media_type=CONTENT_TYPE_LATEST
+    )

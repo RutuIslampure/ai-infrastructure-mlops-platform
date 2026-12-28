@@ -69,10 +69,8 @@ def test_metrics_endpoint():
 def test_prediction_updates_metrics_and_logs(caplog):
     caplog.set_level(logging.INFO, logger="mlops.predictions")
 
-    # Get metrics before prediction
     before = client.get("/metrics").json()
 
-    # Make a prediction
     response = client.post(
         "/predict",
         json={
@@ -88,21 +86,27 @@ def test_prediction_updates_metrics_and_logs(caplog):
     result = response.json()
     predicted_species = result["predicted_species"]
 
-    # Get metrics after prediction
     after = client.get("/metrics").json()
 
-    # Verify prediction count increased
     assert after["total_predictions"] == before["total_predictions"] + 1
 
-    # Verify species count increased
     assert (
         after["predictions_by_species"][predicted_species]
         == before["predictions_by_species"][predicted_species] + 1
     )
 
-    # Verify confidence is valid
     assert 0 <= after["average_confidence"] <= 1
 
-    # Verify prediction logging
     assert "Prediction completed" in caplog.text
     assert predicted_species in caplog.text
+
+
+def test_prometheus_metrics_endpoint():
+    response = client.get("/prometheus-metrics")
+
+    assert response.status_code == 200
+    assert "text/plain" in response.headers["content-type"]
+
+    assert "ml_predictions_total" in response.text
+    assert "ml_prediction_confidence" in response.text
+    assert "ml_average_prediction_confidence" in response.text
