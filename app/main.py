@@ -1,8 +1,19 @@
 
+import logging
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from pathlib import Path
 import joblib
+
+from app.metrics import record_prediction, get_metrics
+
+# Configure application logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s"
+)
+
+logger = logging.getLogger("mlops.predictions")
 
 app = FastAPI(
     title="AI Infrastructure MLOps Platform",
@@ -56,13 +67,33 @@ def predict(input_data: IrisInput):
         prediction = model.predict(features)[0]
         probabilities = model.predict_proba(features)[0]
 
+        predicted_species = class_names[int(prediction)]
+        confidence = round(float(max(probabilities)), 4)
+
+        # Record prediction metrics
+        record_prediction(predicted_species, confidence)
+
+        # Log prediction details
+        logger.info(
+            "Prediction completed | Species: %s | Confidence: %.4f",
+            predicted_species,
+            confidence
+        )
+
         return {
-            "predicted_species": class_names[int(prediction)],
-            "confidence": round(float(max(probabilities)), 4)
+            "predicted_species": predicted_species,
+            "confidence": confidence
         }
 
     except Exception as error:
+        logger.exception("Prediction failed")
+
         raise HTTPException(
             status_code=500,
             detail="Prediction failed"
         ) from error
+
+
+@app.get("/metrics")
+def prediction_metrics():
+    return get_metrics()
